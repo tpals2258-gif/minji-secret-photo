@@ -43,6 +43,121 @@ function renderMember() {
   });
 }
 
+
+// 사진 댓글 불러오기
+async function loadPhotoComments(photoId, section) {
+  const list = section.querySelector(".comment-list");
+  list.textContent = "댓글을 불러오는 중...";
+
+  try {
+    const response = await fetch(
+      `${SUPABASE_URL}/functions/v1/photo-comments`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": SUPABASE_ANON_KEY,
+        },
+        body: JSON.stringify({
+          token: memberToken,
+          photo_id: photoId,
+        }),
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || "댓글 조회 실패");
+    }
+
+    list.replaceChildren();
+
+    if (!result.comments || result.comments.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "comment-empty";
+      empty.textContent = "아직 댓글이 없습니다. 첫 댓글을 남겨보세요!";
+      list.appendChild(empty);
+      return;
+    }
+
+    result.comments.forEach((comment) => {
+      const item = document.createElement("div");
+      item.className = "comment-item";
+
+      const author = document.createElement("div");
+      author.className = "comment-author";
+      author.textContent = comment.member_name || "회원";
+
+      const content = document.createElement("div");
+      content.className = "comment-content";
+      content.textContent = comment.content;
+
+      const time = document.createElement("div");
+      time.className = "comment-time";
+      time.textContent = new Date(comment.created_at)
+        .toLocaleString("ko-KR");
+
+      item.append(author, content, time);
+      list.appendChild(item);
+    });
+  } catch (error) {
+    list.textContent = "댓글을 불러오지 못했습니다.";
+    console.error("댓글 조회 오류:", error);
+  }
+}
+
+// 사진 댓글 작성
+async function submitPhotoComment(photoId, input, button, section) {
+  const content = input.value.trim();
+
+  if (!content) {
+    alert("댓글 내용을 입력해 주세요.");
+    return;
+  }
+
+  if (content.length > 1000) {
+    alert("댓글은 1000자까지 작성할 수 있습니다.");
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "...";
+
+  try {
+    const response = await fetch(
+      `${SUPABASE_URL}/functions/v1/photo-comment`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": SUPABASE_ANON_KEY,
+        },
+        body: JSON.stringify({
+          token: memberToken,
+          photo_id: photoId,
+          content,
+        }),
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || "댓글 작성에 실패했습니다.");
+    }
+
+    input.value = "";
+    await loadPhotoComments(photoId, section);
+  } catch (error) {
+    alert(error.message);
+    console.error("댓글 작성 오류:", error);
+  } finally {
+    button.disabled = false;
+    button.textContent = "등록";
+  }
+}
+
 // 사진 불러오기
 async function loadPhotos() {
   photoGallery.textContent = "사진을 불러오는 중입니다...";
@@ -94,8 +209,55 @@ async function loadPhotos() {
       caption.className = "description";
       caption.textContent = photo.caption || "";
 
-      card.append(image, title, caption);
+      // 댓글 영역
+      const commentSection = document.createElement("div");
+      commentSection.className = "photo-comments";
+
+      const commentTitle = document.createElement("h4");
+      commentTitle.textContent = "💬 댓글";
+
+      const commentList = document.createElement("div");
+      commentList.className = "comment-list";
+
+      const editor = document.createElement("div");
+      editor.className = "comment-editor";
+
+      const input = document.createElement("input");
+      input.type = "text";
+      input.maxLength = 1000;
+      input.placeholder = "댓글을 작성해 주세요.";
+
+      const submitButton = document.createElement("button");
+      submitButton.type = "button";
+      submitButton.textContent = "등록";
+
+      submitButton.addEventListener("click", () => {
+        submitPhotoComment(
+          photo.id,
+          input,
+          submitButton,
+          commentSection
+        );
+      });
+
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          submitPhotoComment(
+            photo.id,
+            input,
+            submitButton,
+            commentSection
+          );
+        }
+      });
+
+      editor.append(input, submitButton);
+      commentSection.append(commentTitle, commentList, editor);
+
+      card.append(image, title, caption, commentSection);
       photoGallery.appendChild(card);
+
+      loadPhotoComments(photo.id, commentSection);
     });
   } catch (error) {
     photoGallery.textContent = "사진을 불러오지 못했습니다.";
@@ -103,7 +265,6 @@ async function loadPhotos() {
   }
 }
 
-// 회원 인증
 
 async function loadMember() {
   const params = new URLSearchParams(window.location.hash.slice(1));
