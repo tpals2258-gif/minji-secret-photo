@@ -932,5 +932,123 @@ await loadAdminMembers();
     showAdminMessage(error.message || "사진 업로드에 실패했습니다.");
   } finally {
     photoUploadButton.disabled = false;
+    // 민지 채팅 메시지 불러오기
+async function loadChatMessages() {
+  if (!memberToken) return;
+
+  const chatMessages = document.querySelector("#chat-messages");
+  if (!chatMessages) return;
+
+  try {
+    const response = await fetch(
+      `${SUPABASE_URL}/functions/v1/chat-messages`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": SUPABASE_ANON_KEY,
+        },
+        body: JSON.stringify({
+          action: "list",
+          token: memberToken,
+        }),
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "채팅을 불러오지 못했습니다.");
+    }
+
+    chatMessages.innerHTML = "";
+
+    (result.messages || []).forEach((message) => {
+      const bubble = document.createElement("div");
+      bubble.className = "chat-message";
+      bubble.textContent = message.content;
+      chatMessages.appendChild(bubble);
+    });
+
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+
+  } catch (error) {
+    console.error("채팅 불러오기 오류:", error);
+  }
+}
+
+
+// 민지 채팅 메시지 전송
+const adminChatSendButton = document.querySelector("#admin-chat-send");
+const adminChatContent = document.querySelector("#admin-chat-content");
+const adminChatStatus = document.querySelector("#admin-chat-status");
+
+if (adminChatSendButton && adminChatContent) {
+  adminChatSendButton.addEventListener("click", async () => {
+    const content = adminChatContent.value.trim();
+
+    if (!content) {
+      if (adminChatStatus) {
+        adminChatStatus.textContent = "메시지를 입력해 주세요.";
+      }
+      return;
+    }
+
+    adminChatSendButton.disabled = true;
+
+    if (adminChatStatus) {
+      adminChatStatus.textContent = "메시지 전송 중...";
+    }
+
+    try {
+      const { data: sessionData } =
+        await adminSupabase.auth.getSession();
+
+      if (!sessionData.session) {
+        throw new Error("관리자 로그인이 필요합니다.");
+      }
+
+      const response = await fetch(
+        `${SUPABASE_URL}/functions/v1/chat-messages`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": SUPABASE_ANON_KEY,
+            "Authorization": `Bearer ${sessionData.session.access_token}`,
+          },
+          body: JSON.stringify({
+            action: "send",
+            content,
+          }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "메시지 전송에 실패했습니다.");
+      }
+
+      adminChatContent.value = "";
+
+      if (adminChatStatus) {
+        adminChatStatus.textContent = "메시지를 전송했습니다!";
+      }
+
+      await loadChatMessages();
+
+    } catch (error) {
+      if (adminChatStatus) {
+        adminChatStatus.textContent =
+          error.message || "메시지 전송에 실패했습니다.";
+      }
+      console.error("채팅 전송 오류:", error);
+
+    } finally {
+      adminChatSendButton.disabled = false;
+    }
+  });
+}
   }
 });
