@@ -1038,11 +1038,12 @@ if (adminChatSendButton && adminChatContent) {
 
       await loadChatMessages();
 
-    } catch (error) {
+     } catch (error) {
       if (adminChatStatus) {
         adminChatStatus.textContent =
           error.message || "메시지 전송에 실패했습니다.";
       }
+
       console.error("채팅 전송 오류:", error);
 
     } finally {
@@ -1050,5 +1051,3 @@ if (adminChatSendButton && adminChatContent) {
     }
   });
 }
-  }
-});
