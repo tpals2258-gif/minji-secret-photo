@@ -851,8 +851,10 @@ adminLoginButton.addEventListener("click", async () => {
       throw new Error("관리자 권한이 없는 계정입니다.");
     }
 
-    uploadArea.style.display = "block";
+uploadArea.style.display = "block";
 showAdminMessage("관리자 로그인 성공! 사진을 업로드할 수 있습니다.");
+
+await loadAdminChatMessages();
 await loadAdminPhotos();
 await loadAdminMembers();
 await loadAdminTransactions();
@@ -1019,6 +1021,100 @@ async function loadChatMessages() {
 
 
 // ===================================
+// 관리자 전용 채팅 내역 불러오기
+// ===================================
+
+async function loadAdminChatMessages() {
+  const history = document.querySelector("#admin-chat-history");
+
+  if (!history) return;
+
+  history.textContent = "채팅 내역을 불러오는 중...";
+
+  try {
+    const { data: sessionData } =
+      await adminSupabase.auth.getSession();
+
+    if (!sessionData.session) {
+      throw new Error("관리자 로그인이 필요합니다.");
+    }
+
+    const response = await fetch(
+      `${SUPABASE_URL}/functions/v1/chat-message`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": SUPABASE_ANON_KEY,
+          "Authorization":
+            `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({
+          action: "admin-list",
+        }),
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(
+        result.error || "채팅 내역을 불러오지 못했습니다."
+      );
+    }
+
+    history.replaceChildren();
+
+    if (!result.messages || result.messages.length === 0) {
+      history.textContent = "아직 채팅 메시지가 없습니다.";
+      return;
+    }
+
+    result.messages.forEach((message) => {
+      const wrapper = document.createElement("div");
+      wrapper.style.display = "flex";
+      wrapper.style.justifyContent = "flex-end";
+      wrapper.style.marginBottom = "12px";
+
+      const bubble = document.createElement("div");
+      bubble.style.background = "#d7f7c5";
+      bubble.style.color = "#222";
+      bubble.style.padding = "12px 15px";
+      bubble.style.borderRadius = "14px";
+      bubble.style.maxWidth = "85%";
+      bubble.style.whiteSpace = "pre-wrap";
+      bubble.style.overflowWrap = "anywhere";
+
+      const content = document.createElement("div");
+      content.textContent = message.content;
+
+      const time = document.createElement("div");
+      time.textContent = new Date(
+        message.created_at
+      ).toLocaleString("ko-KR");
+
+      time.style.fontSize = "11px";
+      time.style.color = "#52734d";
+      time.style.textAlign = "right";
+      time.style.marginTop = "7px";
+
+      bubble.appendChild(content);
+      bubble.appendChild(time);
+      wrapper.appendChild(bubble);
+      history.appendChild(wrapper);
+    });
+
+    history.scrollTop = history.scrollHeight;
+
+  } catch (error) {
+    history.textContent =
+      error.message || "채팅 내역을 불러오지 못했습니다.";
+
+    console.error("관리자 채팅 조회 오류:", error);
+  }
+}
+
+// ===================================
 // 관리자 민지 채팅 메시지 전송
 // ===================================
 
@@ -1079,7 +1175,7 @@ if (adminChatSendButton && adminChatContent) {
       adminChatContent.value = "";
       adminChatStatus.textContent = "메시지를 전송했습니다! 💌";
 
-      await loadChatMessages();
+    await loadAdminChatMessages();
 
     } catch (error) {
       adminChatStatus.textContent =
