@@ -953,7 +953,7 @@ photoUploadButton.addEventListener("click", async () => {
 async function loadChatMessages() {
   if (!memberToken) return;
 
-  const chatMessages = document.querySelector("#chat-message");
+  const chatMessages = document.querySelector("#chat-messages");
   if (!chatMessages) return;
 
   try {
