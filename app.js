@@ -953,12 +953,12 @@ photoUploadButton.addEventListener("click", async () => {
 async function loadChatMessages() {
   if (!memberToken) return;
 
-  const chatMessages = document.querySelector("#chat-messages");
+  const chatMessages = document.querySelector("#chat-message");
   if (!chatMessages) return;
 
   try {
     const response = await fetch(
-      `${SUPABASE_URL}/functions/v1/chat-messages`,
+      `${SUPABASE_URL}/functions/v1/chat-message`,
       {
         method: "POST",
         headers: {
@@ -1052,7 +1052,7 @@ if (adminChatSendButton && adminChatContent) {
       }
 
       const response = await fetch(
-        `${SUPABASE_URL}/functions/v1/chat-messages`,
+        `${SUPABASE_URL}/functions/v1/chat-message`,
         {
           method: "POST",
           headers: {
